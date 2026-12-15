@@ -1,5 +1,10 @@
 # 06 — RecoStream: Hybrid Cold-Start & UCB Recommender
 
+## Preview
+
+![06-recostream-hybrid-recsys preview](assets/preview.png)
+
+
 **Domain:** Personalization / Recommender Systems  
 **ML Approach:** Online SGD Matrix Factorization + Tag Cosine Similarity + UCB1 Exploration-Exploitation Bandit.
 
