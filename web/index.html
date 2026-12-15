@@ -5,50 +5,94 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>RecoStream — Hybrid Matrix Factorization + UCB</title>
   <style>
-    :root { --bg: #0f172a; --card: #1e293b; --border: #334155; --text: #f8fafc; --muted: #94a3b8; --accent: #f472b6; }
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding: 24px; }
-    .wrap { max-width: 960px; margin: 0 auto; }
-    h1 { margin: 0 0 4px; font-size: 1.5rem; }
-    .sub { color: var(--muted); margin-bottom: 18px; }
-    .item { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
-    button { background: #0f172a; color: var(--text); border: 1px solid var(--border); padding: 7px 12px; border-radius: 8px; cursor: pointer; font-weight: 600; }
-    button.like { background: var(--accent); color: #500724; border-color: var(--accent); }
-    .meta { color: var(--muted); font-size: 0.82rem; margin-top: 4px; }
+    :root {
+      color-scheme: dark;
+      --canvas: oklch(0.145 0.008 340);
+      --surface: oklch(0.185 0.010 340);
+      --well: oklch(0.120 0.006 340);
+      --border: oklch(0.295 0.012 340);
+      --border-strong: oklch(0.390 0.014 340);
+      --text: oklch(0.955 0.004 340);
+      --text-muted: oklch(0.735 0.010 340);
+      --accent: oklch(0.680 0.160 345);
+      --accent-ink: oklch(0.145 0.025 345);
+      --ease-press: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    body { margin: 0; background: var(--canvas); color: var(--text); padding: 1.5rem; line-height: 1.5; }
+    .wrap { max-width: 60rem; margin: 0 auto; }
+    header { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 1.25rem; flex-wrap: wrap; }
+    h1 { margin: 0; font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
+    .sub { color: var(--text-muted); font-size: 0.9375rem; margin-top: 0.25rem; max-width: 65ch; }
+    .item {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 0.9375rem 1.125rem; margin-bottom: 0.625rem;
+      display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap;
+    }
+    .actions { display: flex; gap: 0.5rem; }
+    button {
+      min-height: 44px; padding: 0.5rem 0.875rem; border-radius: 8px; font-size: 1rem; font-weight: 600;
+      background: var(--well); color: var(--text); border: 1px solid var(--border); cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease, transform 160ms var(--ease-press);
+    }
+    button.like { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+    @media (hover: hover) and (pointer: fine) {
+      button:hover { border-color: var(--border-strong); background: oklch(0.220 0.012 340); }
+      button.like:hover { background: color-mix(in srgb, var(--accent), #000 10%); }
+    }
+    button:active { transform: scale(0.97); }
+    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .meta { color: var(--text-muted); font-size: 0.8125rem; margin-top: 0.25rem; font-variant-numeric: tabular-nums; }
+    @media (prefers-reduced-motion: reduce) {
+      button { transition: background-color 140ms ease, border-color 140ms ease; }
+      button:active { transform: none; }
+    }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+    <header>
       <div>
         <h1>RecoStream — Hybrid Cold-Start &amp; UCB Recommender</h1>
-        <div class="sub">Online SGD Latent Factors + Tag Cosine Similarity + UCB1 Exploration</div>
+        <p class="sub">Online SGD latent factors blended with tag cosine similarity and UCB1 exploration.</p>
       </div>
       <button onclick="resetRec()">Reset Profile</button>
-    </div>
+    </header>
+    <div id="status" style="min-height:1.25rem;color:var(--text-muted);font-size:0.8125rem;margin-bottom:0.75rem;" aria-live="polite"></div>
     <div id="recs"></div>
   </div>
   <script>
     async function loadRecs() {
-      const res = await fetch('/api/recommendations');
-      render(await res.json());
+      try {
+        const res = await fetch('/api/recommendations');
+        render(await res.json());
+      } catch (err) {
+        document.getElementById('status').textContent = 'Error loading recommendations.';
+      }
     }
     async function rate(item_id, rating) {
-      const res = await fetch('/api/rate', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ item_id, rating }) });
+      const res = await fetch('/api/rate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ item_id, rating }) });
       render(await res.json());
+      document.getElementById('status').textContent = rating >= 0.7 ? 'Updated latent embedding (+preference).' : 'Updated latent embedding (-preference).';
     }
     async function resetRec() {
-      const res = await fetch('/api/reset', { method:'POST' });
+      const res = await fetch('/api/reset', { method: 'POST' });
       render(await res.json());
+      document.getElementById('status').textContent = 'User profile reset.';
     }
     function render(d) {
-      document.getElementById('recs').innerHTML = (d.recommendations || []).map((r, i) => `
+      const list = d.recommendations || [];
+      if (!list.length) {
+        document.getElementById('recs').innerHTML = '<div class="item">All catalog items rated. Reset profile to start over.</div>';
+        return;
+      }
+      document.getElementById('recs').innerHTML = list.map((r, i) => `
         <div class="item">
           <div>
-            <div style="font-weight:700;">#${i+1} ${r.title}</div>
+            <div style="font-weight:700;font-variant-numeric:tabular-nums;">#${i + 1} ${r.title}</div>
             <div class="meta">Tags: ${r.tags.join(', ')} · Score: ${r.score} (CF: ${r.cf_score}, Content: ${r.content_score}, UCB: +${r.ucb_bonus})</div>
           </div>
-          <div>
+          <div class="actions">
             <button class="like" onclick="rate('${r.id}', 1.0)">Like</button>
             <button onclick="rate('${r.id}', 0.1)">Skip</button>
           </div>
